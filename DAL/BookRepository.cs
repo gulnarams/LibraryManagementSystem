@@ -1,7 +1,7 @@
 ﻿using LibraryManagementSystem.DAL.Entities;
 
 
-namespace LibraryManagementSystem.DAL;
+namespace LibraryManagementSystem.DAL.Repositories;
 
 public class BookRepository : IRepository<Book>
 {
@@ -16,24 +16,24 @@ public class BookRepository : IRepository<Book>
     private const int AVAIL_LEN = 1;
 
     private static int TotalLen => ID_LEN + TITLE_LEN + AUTHOR_LEN + ISBN_LEN + YEAR_LEN + CATID_LEN + AVAIL_LEN;
-    public BookRepository() => FileStore.Ensure();
+    public BookRepository() => DAL.FileStore.Ensure();
     public void Add(Book entity)
     {
         var all = GetAll();
         entity.Id = all.Count == 0 ? 1 : all.Max(x => x.Id) + 1;
-        File.AppendAllLines(FileStore.BooksFile, new[] { ToLine(entity) });
+        File.AppendAllLines(DAL.FileStore.BooksFile, new[] { ToLine(entity) });
     }
-  
+    public Book? GetById(int id) => GetAll().FirstOrDefault(x => x.Id ==id);
     public List<Book> GetAll()
     {
-        var lines = File.ReadAllLines(FileStore.BooksFile)
-                .Where (l => !string.IsNullOrWhiteSpace(l))
-                .Select(l=> l.TrimEnd('\r', '\n'))
-                .Where(l => l.Length >= TotalLen);
+        var lines = File.ReadAllLines(DAL.FileStore.BooksFile)
+                .Where(l => !string.IsNullOrWhiteSpace(l))
+                .Select(l => l.TrimEnd('\r', '\n'))
+                .Where(l => l.Length >= TotalLen)
+                .ToList();
 
         return lines.Select(FromLine).ToList();
     }
-    public Book? GetById(int id) => GetAll().FirstOrDefault(x => x.Id == id);
     public void Update(Book entity)
     {
         var all = GetAll();
@@ -41,17 +41,17 @@ public class BookRepository : IRepository<Book>
         if (idx < 0) throw new Exception("Book not found.");
 
         all[idx] = entity;
-        File.WriteAllLines(FileStore.BooksFile, all.Select(ToLine));
+        File.WriteAllLines(DAL.FileStore.BooksFile, all.Select(ToLine));
     }
     public void Delete(int id)
     {
         var all = GetAll().Where(x => x.Id != id).ToList();
-        File.WriteAllLines(FileStore.BooksFile, all.Select(ToLine));
+        File.WriteAllLines(DAL.FileStore.BooksFile, all.Select(ToLine));
     }
     public List<Book> Search(string keyword)
     {
         keyword = (keyword ?? "").Trim();
-        if (keyword.Length == 0) return new();
+        if (keyword.Length == 0) return new List<Book>();
 
         return GetAll().Where(b =>
         b.Title.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
@@ -59,19 +59,7 @@ public class BookRepository : IRepository<Book>
         b.ISBN.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
         b.CategoryId.ToString().Contains(keyword)).ToList();
         }
-    private static string ToLine(Book b)
-    {
-        return
-            FixedWidth.L(b.Id, ID_LEN) +
-            FixedWidth.R(b.Title, TITLE_LEN) +
-            FixedWidth.R(b.Author, AUTHOR_LEN) +
-            FixedWidth.R(b.ISBN, ISBN_LEN) +
-            FixedWidth.L(b.PublishedYear, YEAR_LEN) +
-            FixedWidth.L(b.CategoryId, CATID_LEN) +
-            FixedWidth.Bool01(b.IsAvailable);
-    }
-    
-    private static Book FromLine(string line)
+        private static Book FromLine(string line)
     {
         // Substring ilə oxumaq üçün
         int pos = 0;
@@ -95,9 +83,22 @@ public class BookRepository : IRepository<Book>
             IsAvailable = avail
         };
     }
-    
+    private static string ToLine(Book b)
+    {
+        return
+            FixedWidth.L(b.Id, ID_LEN) +
+            FixedWidth.R(b.Title, TITLE_LEN) +
+            FixedWidth.R(b.Author, AUTHOR_LEN) +
+            FixedWidth.R(b.ISBN, ISBN_LEN) +
+            FixedWidth.L(b.PublishedYear, YEAR_LEN) +
+            FixedWidth.L(b.CategoryId, CATID_LEN) +
+            FixedWidth.Bool01(b.IsAvailable);
+            
+    }
+    }
 
-}
+
+
 
 
 

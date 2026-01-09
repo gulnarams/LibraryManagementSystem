@@ -1,6 +1,6 @@
 ﻿
 
-namespace LibraryManagementSystem.DAL;
+namespace LibraryManagementSystem.DAL.Repositories;
 
 public interface IRepository<T> where T : class
 {
